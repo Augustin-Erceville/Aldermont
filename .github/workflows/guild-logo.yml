@@ -1,0 +1,59 @@
+# Enregistre le logo d'une guilde envoyé depuis le bot Discord (BotGhost).
+# Déclenché par un appel API "repository_dispatch" (event_type: guild-logo) avec :
+#   client_payload.url    -> lien Discord de l'image (cdn.discordapp.com / media.discordapp.net)
+#   client_payload.server -> ID du serveur Discord (chiffres uniquement)
+#   client_payload.guild  -> numéro de la guilde (chiffres uniquement)
+# Résultat : guilds/<server>-<guild>.png (redimensionné en 512x512 max).
+name: Logo de guilde
+
+on:
+  repository_dispatch:
+    types: [guild-logo]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: guild-logo
+  cancel-in-progress: false
+
+jobs:
+  save-logo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vérifier les paramètres
+        env:
+          URL: ${{ github.event.client_payload.url }}
+          SERVER: ${{ github.event.client_payload.server }}
+          GUILD: ${{ github.event.client_payload.guild }}
+        run: |
+          set -euo pipefail
+          [[ "$SERVER" =~ ^[0-9]{5,25}$ ]] || { echo "ID serveur invalide"; exit 1; }
+          [[ "$GUILD" =~ ^[0-9]{1,6}$ ]] || { echo "Numéro de guilde invalide"; exit 1; }
+          [[ "$URL" =~ ^https://(cdn\.discordapp\.com|media\.discordapp\.net)/ ]] || { echo "Lien non Discord refusé"; exit 1; }
+          echo "FILE=guilds/${SERVER}-${GUILD}.png" >> "$GITHUB_ENV"
+
+      - name: Télécharger et convertir l'image
+        env:
+          URL: ${{ github.event.client_payload.url }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --max-filesize 10485760 --max-time 60 -o /tmp/logo.bin "$URL"
+          TYPE=$(file -b --mime-type /tmp/logo.bin)
+          [[ "$TYPE" == image/* ]] || { echo "Le fichier n'est pas une image ($TYPE)"; exit 1; }
+          if ! command -v convert >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; fi
+          mkdir -p guilds
+          convert "/tmp/logo.bin[0]" -resize '512x512>' "png:$FILE"
+
+      - name: Enregistrer dans le dépôt
+        run: |
+          set -euo pipefail
+          git config user.name "aldermont-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$FILE"
+          if git diff --cached --quiet; then echo "Image identique, rien à faire"; exit 0; fi
+          git commit -m "Logo de guilde : $FILE"
+          for i in 1 2 3; do git pull --rebase -q && git push -q && exit 0; sleep 5; done
+          exit 1
