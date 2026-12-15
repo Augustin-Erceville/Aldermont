@@ -5,7 +5,7 @@ Dernière mise à jour : 15 décembre 2026
 En ajoutant Aldermont à un serveur ou en utilisant ses commandes, vous acceptez les conditions suivantes.
 
 ## 1. Le service
-Aldermont est un bot Discord de jeu de rôle gratuit : économie, inventaire, récolte, fabrication, combats, guildes, quêtes, loterie et classements. Il est édité par **Richou & Mitricum** (contact : **serveur de support Discord : https://discord.gg/yjcwruvj7H**).
+Aldermont est un bot Discord de jeu de rôle gratuit : économie, inventaire, récolte, fabrication, combats, guildes, quêtes, loterie et classements. Il est édité par **Richou & Mitricum** (contact : **serveur de support Discord : https://discord.gg/n2NT7NJ9eD**).
 
 ## 2. Règles d'usage
 Vous vous engagez à :

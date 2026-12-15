@@ -6,7 +6,7 @@ Aldermont est un bot Discord de jeu de rôle (économie, inventaire, combats, gu
 
 ## 1. Qui est responsable
 Le bot est édité par **Richou & Mitricum**.
-Contact : **serveur de support Discord : https://discord.gg/yjcwruvj7H**.
+Contact : **serveur de support Discord : https://discord.gg/n2NT7NJ9eD**.
 Le bot fonctionne grâce à la plateforme BotGhost, qui héberge le bot et son stockage de données.
 
 ## 2. Données collectées
