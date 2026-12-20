@@ -3,6 +3,9 @@
 #   client_payload.url    -> lien Discord de l'image (cdn.discordapp.com / media.discordapp.net)
 #   client_payload.server -> ID du serveur Discord (chiffres uniquement)
 #   client_payload.guild  -> numéro de la guilde (chiffres uniquement)
+#   client_payload.user, .channel, .name (facultatifs) -> qui prévenir, où, et le nom de la guilde
+# Quand le logo est enregistré, le webhook BotGhost (secret BOTGHOST_LOGO_WEBHOOK) est appelé
+# pour que le bot confirme au chef de guilde que son logo est en ligne.
 # Résultat : guilds/<server>-<guild>.png (redimensionné en 512x512 max).
 name: Logo de guilde
 
@@ -57,3 +60,23 @@ jobs:
           git commit -m "Logo de guilde : $FILE"
           for i in 1 2 3; do git pull --rebase -q && git push -q && exit 0; sleep 5; done
           exit 1
+
+      - name: Prévenir le bot (webhook BotGhost)
+        if: success()
+        env:
+          HOOK: ${{ secrets.BOTGHOST_LOGO_WEBHOOK }}
+          SERVER: ${{ github.event.client_payload.server }}
+          GUILD: ${{ github.event.client_payload.guild }}
+          USER_ID: ${{ github.event.client_payload.user }}
+          CHANNEL: ${{ github.event.client_payload.channel }}
+          NAME: ${{ github.event.client_payload.name }}
+        run: |
+          set -euo pipefail
+          if [ -z "$HOOK" ]; then echo "Secret BOTGHOST_LOGO_WEBHOOK absent : pas de confirmation envoyée"; exit 0; fi
+          if [ -z "$CHANNEL" ]; then echo "Pas de salon fourni : pas de confirmation envoyée"; exit 0; fi
+          URL="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_REF_NAME}/${FILE}?v=$(date +%s)"
+          BODY=$(jq -n --arg server "$SERVER" --arg guild "$GUILD" --arg user "$USER_ID" \
+            --arg channel "$CHANNEL" --arg name "$NAME" --arg url "$URL" \
+            '{server:$server, guild:$guild, user:$user, channel:$channel, name:$name, url:$url}')
+          curl -fsS --max-time 30 -X POST -H "Content-Type: application/json" -d "$BODY" "$HOOK" -o /dev/null \
+            || echo "Le webhook BotGhost n'a pas répondu (le logo est quand même enregistré)"
