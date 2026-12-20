@@ -7,7 +7,8 @@
 # Quand le logo est enregistré, le webhook BotGhost (secret BOTGHOST_LOGO_WEBHOOK) est appelé
 # pour que le bot confirme au chef de guilde que son logo est en ligne.
 # Résultat : guilds/<server>-<guild>.png (redimensionné en 512x512 max).
-# Avec client_payload.action = "delete" : le logo guilds/<server>-<guild>.png est supprimé (guilde supprimée).
+# Avec client_payload.action = "delete" : le logo est supprimé (guilde supprimée) ; si url est le lien
+# raw du logo (guilds/<server>-<guild>.png), le fichier est déduit de ce lien.
 name: Logo de guilde
 
 on:
@@ -35,6 +36,10 @@ jobs:
           ACTION: ${{ github.event.client_payload.action }}
         run: |
           set -euo pipefail
+          # Suppression : le serveur et le numéro sont repris du lien du logo enregistré s'il est fourni
+          if [ "$ACTION" = "delete" ] && [[ "$URL" =~ /guilds/([0-9]{5,25})-([0-9]{1,6})\.png ]]; then
+            SERVER="${BASH_REMATCH[1]}"; GUILD="${BASH_REMATCH[2]}"
+          fi
           [[ "$SERVER" =~ ^[0-9]{5,25}$ ]] || { echo "ID serveur invalide"; exit 1; }
           [[ "$GUILD" =~ ^[0-9]{1,6}$ ]] || { echo "Numéro de guilde invalide"; exit 1; }
           echo "FILE=guilds/${SERVER}-${GUILD}.png" >> "$GITHUB_ENV"
