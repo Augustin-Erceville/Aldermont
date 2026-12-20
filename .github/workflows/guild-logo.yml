@@ -7,6 +7,7 @@
 # Quand le logo est enregistré, le webhook BotGhost (secret BOTGHOST_LOGO_WEBHOOK) est appelé
 # pour que le bot confirme au chef de guilde que son logo est en ligne.
 # Résultat : guilds/<server>-<guild>.png (redimensionné en 512x512 max).
+# Avec client_payload.action = "delete" : le logo guilds/<server>-<guild>.png est supprimé (guilde supprimée).
 name: Logo de guilde
 
 on:
@@ -31,14 +32,18 @@ jobs:
           URL: ${{ github.event.client_payload.url }}
           SERVER: ${{ github.event.client_payload.server }}
           GUILD: ${{ github.event.client_payload.guild }}
+          ACTION: ${{ github.event.client_payload.action }}
         run: |
           set -euo pipefail
           [[ "$SERVER" =~ ^[0-9]{5,25}$ ]] || { echo "ID serveur invalide"; exit 1; }
           [[ "$GUILD" =~ ^[0-9]{1,6}$ ]] || { echo "Numéro de guilde invalide"; exit 1; }
-          [[ "$URL" =~ ^https://(cdn\.discordapp\.com|media\.discordapp\.net)/ ]] || { echo "Lien non Discord refusé"; exit 1; }
           echo "FILE=guilds/${SERVER}-${GUILD}.png" >> "$GITHUB_ENV"
+          if [ "$ACTION" = "delete" ]; then echo "MODE=delete" >> "$GITHUB_ENV"; exit 0; fi
+          echo "MODE=save" >> "$GITHUB_ENV"
+          [[ "$URL" =~ ^https://(cdn\.discordapp\.com|media\.discordapp\.net)/ ]] || { echo "Lien non Discord refusé"; exit 1; }
 
       - name: Télécharger et convertir l'image
+        if: env.MODE == 'save'
         env:
           URL: ${{ github.event.client_payload.url }}
         run: |
@@ -50,7 +55,20 @@ jobs:
           mkdir -p guilds
           convert "/tmp/logo.bin[0]" -resize '512x512>' "png:$FILE"
 
+      - name: Supprimer le logo
+        if: env.MODE == 'delete'
+        run: |
+          set -euo pipefail
+          if [ ! -f "$FILE" ]; then echo "Aucun logo à supprimer ($FILE)"; exit 0; fi
+          git config user.name "aldermont-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q "$FILE"
+          git commit -m "Guilde supprimée : $FILE retiré"
+          for i in 1 2 3; do git pull --rebase -q && git push -q && exit 0; sleep 5; done
+          exit 1
+
       - name: Enregistrer dans le dépôt
+        if: env.MODE == 'save'
         run: |
           set -euo pipefail
           git config user.name "aldermont-bot"
@@ -62,7 +80,7 @@ jobs:
           exit 1
 
       - name: Prévenir le bot (webhook BotGhost)
-        if: success()
+        if: success() && env.MODE == 'save'
         env:
           HOOK: ${{ secrets.BOTGHOST_LOGO_WEBHOOK }}
           SERVER: ${{ github.event.client_payload.server }}
